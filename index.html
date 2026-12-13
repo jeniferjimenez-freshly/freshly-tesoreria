@@ -31,9 +31,16 @@ h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line
 .top{background:#3b2418;color:#fff}
 .top h1{margin:0;font-size:clamp(32px,4.4vw,48px);font-weight:700}
 .top p{margin:10px 0 0;max-width:62ch;color:#f0e3d8}
+.topwrap{position:relative}
+.theme{position:absolute;top:0;right:0;display:inline-flex;border:1px solid #6b4a37;border-radius:999px;overflow:hidden}
+.theme button{font:600 13px Inter,sans-serif;min-height:36px;padding:0 14px;border:0;background:none;color:#f0e3d8;cursor:pointer}
+.theme button[aria-pressed=true]{background:#f6c79f;color:#3b2418}
+.theme button:focus-visible{outline:3px solid #f6c79f;outline-offset:2px}
+@media(max-width:600px){.theme{position:static;margin-bottom:14px}}
 .top .sample{display:inline-block;margin-top:14px;font-size:13px;color:#3b2418;background:#f6c79f;border-radius:6px;padding:3px 10px}
 </style>
-<header class="top band"><div class="wrap">
+<header class="top band"><div class="wrap topwrap">
+  <div class="theme" role="group" aria-label="Modo de color"><button type="button" data-theme-set="light" aria-pressed="false">☀︎ Día</button><button type="button" data-theme-set="dark" aria-pressed="true">☾ Noche</button></div>
   <h1>Simulador de caja</h1>
   <p>¿Qué pasa con la caja si cambia una decisión? Parte del plan base, crea versiones con hipótesis concretas mes a mes y compara cómo queda la caja de cada mes.</p>
   <span class="sample">Cifras de ejemplo, no son datos de Freshly.</span>
@@ -240,6 +247,9 @@ const ROWS=[
 const CLI={eci:['El Corte Inglés',3.45],dru:['Druni',4],bon:['Bonpreu',4.04]};
 const COL=['light-dark(#d9692c,#f08a4b)','light-dark(#2f6f9f,#6fa8d6)','light-dark(#8e4fa3,#c08ad3)','light-dark(#b07d12,#e0b54a)','light-dark(#2e8584,#62c0bf)','light-dark(#a8475f,#e07b93)','light-dark(#5a3d2c,#c9a58c)'];
 const KEY='freshly-simulador-versiones-v2';
+const setTheme=t=>{document.documentElement.dataset.theme=t;document.querySelectorAll('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeSet===t));try{localStorage.setItem('freshly-simulador-tema',t)}catch(e){}};
+try{const t=localStorage.getItem('freshly-simulador-tema');if(t==='light'||t==='dark')setTheme(t)}catch(e){}
+document.querySelectorAll('[data-theme-set]').forEach(b=>b.addEventListener('click',()=>{setTheme(b.dataset.themeSet);if(typeof draw==='function')requestAnimationFrame(()=>draw())}));
 const $=id=>document.getElementById(id);
 const f=v=>{const r=Math.round(v),s=Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (r<0?'−':'')+s};
 const k=v=>f(v)+' K€';
