@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de caja</title>
+<meta name="claude:search" content="Simulador interactivo de caja con cifras de ejemplo: se mueven palancas como ventas online, ventas B2B y su plazo de cobro, inversión en marketing e inversiones puntuales, y se recalcula al momento el saldo de cada mes frente al plan. Muestra una curva de saldo, la caja a fin de año, el efecto de cada palanca y un comparador mes a mes. Parecido a un modelo de escenarios o what-if de cash flow.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool shown to the whole company at an awards session
+   IDEA a what-if model of the cash for the year: move a decision, watch the cash follow
+   PICTURE the live saldo curve for 12 months, scenario over the plan, gap between them shaded
+   COLOUR white ground, chocolate band, orange accent for the scenario, green and red only for gains and losses
+   TYPE Inter Tight 700 for figures and titles + Inter
+   LAYOUT laptop: levers column left, readout and chart right; phone: title, chart, readout, levers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17110d);--ink:light-dark(#2b1d16,#f2ebe5);--mut:light-dark(#76645a,#b3a397);--line:light-dark(#ebe2da,#3a2c24);--panel:light-dark(#f8f2ed,#221913);--acc:light-dark(#d9692c,#f08a4b);--up:light-dark(#3a7a35,#7cc46f);--dn:light-dark(#c4362c,#ff6b5e);--base:light-dark(#a39486,#86766a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#3b2418;color:#fff}
+.top h1{margin:0;font-size:clamp(32px,4.4vw,48px);font-weight:700}
+.top p{margin:10px 0 0;max-width:62ch;color:#f0e3d8}
+.top .sample{display:inline-block;margin-top:14px;font-size:13px;color:#3b2418;background:#f6c79f;border-radius:6px;padding:3px 10px}
+</style>
+<header class="top band"><div class="wrap">
+  <h1>Simulador de caja</h1>
+  <p>¿Qué pasa con la caja si cambia una decisión? Mueve las palancas y mira al momento el saldo de cada mes frente al plan.</p>
+  <span class="sample">Cifras de ejemplo, no son datos de Freshly.</span>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);grid-template-areas:"ctl out" "ctl more";grid-template-rows:auto 1fr;gap:clamp(20px,3vw,36px) clamp(20px,3vw,40px);align-items:start}
+.ctl{grid-area:ctl;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.out{grid-area:out}.more{grid-area:more}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"out" "ctl" "more";grid-template-rows:auto}}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.presets button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.presets button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.presets button:focus-visible,.ctl input:focus-visible,.ctl select:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+.grp{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.grp h3{margin:0 0 8px;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;margin:6px 0;font-size:14px}
+.row output{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pair label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+
+<style>
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px 24px;align-items:end;margin-bottom:12px}
+.read .k{font-size:13px;color:var(--mut)}
+.read .big{font-size:clamp(26px,2.8vw,36px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read .vs{font-size:13px;color:var(--mut);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mut);margin:4px 0 6px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
+.legend i.b{border-top:2px dashed var(--base)}
+.legend i.g{height:10px;border:0;background:color-mix(in srgb,var(--up) 22%,transparent)}
+.fig{position:relative;min-height:340px;height:clamp(340px,40vw,410px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:13px;fill:var(--mut);font-family:Inter,sans-serif}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+
+<main class="band"><div class="wrap main">
+  <section class="out" aria-label="Resultado">
+    <div class="read" id="read"></div>
+    <div class="legend"><span><i></i>Escenario</span><span><i class="b"></i>Plan</span><span><i class="g"></i>Diferencia de caja</span></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Saldo de caja a fin de cada mes, escenario frente al plan"></svg></div>
+    <p class="note" id="fuera"></p>
+  </section>
+
+  <form class="ctl" id="ctl" aria-label="Palancas" onsubmit="return false">
+    <div class="presets" role="group" aria-label="Escenarios">
+      <button type="button" data-p="plan">Plan</button>
+      <button type="button" data-p="campana">Campaña online</button>
+      <button type="button" data-p="b2b">Más B2B</button>
+      <button type="button" data-p="inversion">Inversión</button>
+    </div>
+
+    <div class="grp">
+      <h3>1 · Ventas online</h3>
+      <div class="row"><label for="p">Variación sobre el plan</label><output id="po"></output>
+        <input type="range" id="p" min="-10" max="20" step="5"></div>
+      <p class="hint">Se cobran el mismo mes. Incluye pasarelas (2 %), logística (8 %, a 60 días) e IVA del mes siguiente.</p>
+    </div>
+
+    <div class="grp">
+      <h3>2 · Ventas B2B</h3>
+      <div class="row"><label for="q">Variación sobre el plan</label><output id="qo"></output>
+        <input type="range" id="q" min="-10" max="40" step="5"></div>
+      <div class="row"><label for="n">Plazo de cobro de las ventas nuevas</label><output id="no"></output>
+        <input type="range" id="n" min="0" max="3" step="1"></div>
+      <p class="hint">El IVA se paga el mes siguiente a la venta, aunque el cliente aún no haya pagado.</p>
+    </div>
+
+    <div class="grp">
+      <h3>3 · Inversión en marketing</h3>
+      <div class="row"><label for="r">Variación sobre el plan</label><output id="ro"></output>
+        <input type="range" id="r" min="-30" max="20" step="5"></div>
+      <p class="hint">Solo el pago. El efecto en ventas se ve en la palanca 1.</p>
+    </div>
+
+    <div class="grp">
+      <h3>4 · Inversión puntual</h3>
+      <div class="row"><label for="inv">Importe</label><output id="invo"></output>
+        <input type="range" id="inv" min="0" max="1000" step="50"></div>
+      <div class="pair"><label>Mes de pago<select id="im"></select></label></div>
+    </div>
+  </form>
+
+  <section class="more" aria-label="Detalle">
+    <style>
+    .more h2{font-size:24px;margin:0 0 6px}
+    .more p{margin:0 0 12px;color:var(--mut);font-size:14px}
+    .more>div+div{margin-top:28px}
+    .bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+    .bar .t{height:14px;background:var(--panel);border-radius:4px;position:relative}
+    .bar .t b{position:absolute;top:0;bottom:0;left:0;border-radius:4px;background:var(--up)}
+    .bar .t b.neg{background:var(--dn)}
+    .bar .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:6.5em}
+    .empty{font-size:14px;color:var(--mut)}
+    .scroll{overflow-x:auto}
+    table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+    th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+    th:first-child,td:first-child{text-align:left}
+    thead th{color:var(--mut);font-weight:500}
+    tr.dif td{font-weight:600}
+    td.up{color:var(--up)}td.dn{color:var(--dn)}
+    @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+    </style>
+    <div>
+      <h2>Qué aporta cada palanca</h2>
+      <p>Efecto en la caja a fin de año de cada palanca activa, aplicada sola frente al plan.</p>
+      <div id="bars"></div>
+    </div>
+    <div>
+      <h2>Comparador mes a mes</h2>
+      <p>Saldo a fin de mes, en miles de euros.</p>
+      <div class="scroll"><table id="tbl"></table></div>
+    </div>
+  </section>
+</div></main>
+
+<script>
+{
+const M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const D={ini:3500,
+  on:[1400,1150,1250,1300,1500,1450,1900,1100,1250,1350,2600,1700],
+  re:[140,110,120,120,130,130,150,110,110,120,170,210],
+  b2:[300,320,350,330,340,320,300,280,340,360,380,300],
+  mk:[60,50,55,55,60,60,70,50,55,60,110,80],
+  ap:[300,460,450,330,510,530,560,460,400,360,690,450],
+  mt:[220,300,310,250,470,420,380,250,330,320,690,370],
+  lo:[70,90,85,75,130,110,110,70,85,70,200,140],
+  eq:[420,420,420,430,430,430,620,430,430,430,430,620],
+  im:[480,150,250,560,180,260,690,170,250,600,190,300],
+  es:Array(12).fill(180),pr:Array(12).fill(80)};
+const BASE={p:0,q:0,n:2,r:0,inv:0,im:5};
+const PRE={plan:{},campana:{p:15,r:20},b2b:{q:25,n:2},inversion:{inv:500,im:5}};
+let st={...BASE,...PRE.campana},act='campana';
+const $=id=>document.getElementById(id);
+const f=v=>{const r=Math.round(v),s=Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (r<0?'−':'')+s};
+const k=v=>f(v)+' K€';
+const ks=v=>(Math.round(v)>0?'+':'')+k(v);
+
+function sim(c){
+  const ci=[],pa=[];let fuera=0;
+  for(let m=0;m<12;m++){ci[m]=D.on[m]+D.re[m]+D.b2[m]+D.mk[m];pa[m]=D.ap[m]+D.mt[m]+D.lo[m]+D.eq[m]+D.im[m]+D.es[m]+D.pr[m]}
+  if(c.p){for(let m=0;m<12;m++){const d=D.on[m]*c.p/100,n=d/1.21;ci[m]+=d;pa[m]+=.02*n;if(m+1<12)pa[m+1]+=.21*n*.9;if(m+2<12)pa[m+2]+=.08*n*1.21}}
+  if(c.q){for(let m=0;m<12;m++){const d=D.b2[m]*c.q/100,n=d/1.21;if(m+c.n<12)ci[m+c.n]+=d;else fuera+=d;if(m+1<12)pa[m+1]+=.21*n*.96;if(m+2<12)pa[m+2]+=.04*n*1.21}}
+  if(c.r){for(let m=0;m<12;m++)pa[m]+=D.mt[m]*c.r/100}
+  if(c.inv)pa[c.im]+=c.inv;
+  let s=D.ini;const sal=ci.map((x,m)=>s+=x-pa[m]);
+  return {sal,fuera};
+}
+const lowest=sal=>{let mi=0;sal.forEach((v,i)=>{if(v<sal[mi])mi=i});return mi};
+
+$('im').innerHTML=M.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+const ids=['p','q','n','r','inv','im'];
+const toForm=()=>ids.forEach(id=>$(id).value=st[id]);
+const fromForm=()=>ids.forEach(id=>st[id]=+$(id).value);
+const pct=v=>(v>0?'+':'')+v+' %';
+
+let base,esc;
+function render(){
+  base=sim(BASE);esc=sim(st);
+  $('po').textContent=pct(st.p);$('qo').textContent=pct(st.q);$('ro').textContent=pct(st.r);
+  $('no').textContent=st.n===0?'al contado':st.n+(st.n>1?' meses':' mes');$('invo').textContent=k(st.inv);
+  document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===act));
+  const eb=esc.sal[11],bb=base.sal[11],mi=lowest(esc.sal),mb=lowest(base.sal);
+  $('read').innerHTML=`
+    <div><div class="k">Caja a fin de año</div><div class="big">${k(eb)}</div><div class="vs">plan ${k(bb)}</div></div>
+    <div><div class="k">Diferencia con el plan</div><div class="big" style="color:var(${eb-bb>=0?'--up':'--dn'})">${ks(eb-bb)}</div><div class="vs">a 31 de diciembre</div></div>
+    <div><div class="k">Saldo más bajo del año</div><div class="big">${k(esc.sal[mi])}</div><div class="vs">${M[mi]} · plan ${k(base.sal[mb])}</div></div>`;
+  $('fuera').textContent=esc.fuera>0?`${k(esc.fuera)} de ventas B2B nuevas se cobran ya el año siguiente.`:'';
+  bars();table();draw();
+}
+function bars(){
+  const L=[['Ventas online',{p:st.p},st.p!==0],['Ventas B2B',{q:st.q,n:st.n},st.q!==0],['Marketing',{r:st.r},st.r!==0],['Inversión puntual',{inv:st.inv,im:st.im},st.inv>0]]
+    .filter(x=>x[2]).map(([n,c])=>[n,sim({...BASE,...c}).sal[11]-base.sal[11]]);
+  if(!L.length){$('bars').innerHTML='<p class="empty">Mueve alguna palanca para ver lo que aporta.</p>';return}
+  const mx=Math.max(...L.map(x=>Math.abs(x[1])),1);
+  $('bars').innerHTML=L.map(([n,v])=>`<div class="bar"><span>${n}</span><span class="t"><b class="${v<0?'neg':''}" style="width:${Math.abs(v)/mx*100}%"></b></span><span class="v">${ks(v)}</span></div>`).join('');
+}
+function table(){
+  const d=esc.sal.map((v,i)=>v-base.sal[i]);
+  const row=(n,a,cl)=>`<tr class="${cl||''}"><td>${n}</td>${a.map(v=>`<td class="${cl==='dif'?(Math.round(v)>0?'up':Math.round(v)<0?'dn':''):''}">${cl==='dif'&&Math.round(v)>0?'+':''}${f(v)}</td>`).join('')}</tr>`;
+  $('tbl').innerHTML=`<thead><tr><th></th>${M.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`+row('Plan',base.sal)+row('Escenario',esc.sal)+row('Diferencia',d,'dif')+'</tbody>';
+}
+const svg=$('chart');
+function draw(){
+  if(!esc)return;
+  const W=svg.clientWidth,H=svg.clientHeight,sm=W<520,l=sm?44:60,r=sm?12:20,t=20,b=30;
+  const all=[...base.sal,...esc.sal,0];let lo=Math.min(...all),hi=Math.max(...all);
+  const span=hi-lo||1,stp=[250,500,1000,2000].find(s=>span/s<=6)||2000;
+  lo=lo>=0?0:Math.floor((lo-span*.06)/stp)*stp;hi=Math.ceil((hi+span*.06)/stp)*stp;
+  const x=i=>l+(i+.5)*(W-l-r)/12,y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
+  let g='';
+  for(let v=lo;v<=hi;v+=stp){if(sm&&((v-lo)/stp)%2)continue;g+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===0?'stroke-width="2"':''}/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${f(v)}</text>`}
+  for(let i=0;i<11;i++){
+    const a=esc.sal[i]-base.sal[i],c=esc.sal[i+1]-base.sal[i+1];
+    const col=(a+c)>=0?'var(--up)':'var(--dn)';
+    g+=`<polygon points="${x(i)},${y(esc.sal[i])} ${x(i+1)},${y(esc.sal[i+1])} ${x(i+1)},${y(base.sal[i+1])} ${x(i)},${y(base.sal[i])}" fill="${col}" opacity=".16"/>`;
+  }
+  const pts=a=>a.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+  g+=`<polyline points="${pts(base.sal)}" fill="none" stroke="var(--base)" stroke-width="2" stroke-dasharray="5 5"/>`;
+  g+=`<polyline points="${pts(esc.sal)}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
+  esc.sal.forEach((v,i)=>{g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${sm?4:5}" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"><title>${M[i]}: ${k(v)} (plan ${k(base.sal[i])})</title></circle>`});
+  M.forEach((m,i)=>{g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${sm?m[0]:m}</text>`});
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+$('ctl').addEventListener('input',()=>{fromForm();act='';render()});
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{act=b.dataset.p;st={...BASE,...PRE[act]};toForm();render()}));
+toForm();render();
+}
+</script>
+</body>
+</html>
