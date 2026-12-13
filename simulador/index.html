@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simulador de caja</title>
-<meta name="claude:search" content="Simulador interactivo de caja con cifras de ejemplo: se mueven palancas como ventas online, ventas B2B y su plazo de cobro, inversión en marketing e inversiones puntuales, y se recalcula al momento el saldo de cada mes frente al plan. Muestra una curva de saldo, la caja a fin de año, el efecto de cada palanca y un comparador mes a mes. Parecido a un modelo de escenarios o what-if de cash flow.">
+<meta name="claude:search" content="Simulador interactivo de caja con cifras de ejemplo: se parte de un plan base y se crean versiones con hipótesis detalladas mes a mes (cambios de ventas por canal, gasto en marketing, anticipos de cobros B2B por cliente, pagos puntuales y entradas de dinero), y se recalcula al momento el saldo de cada mes frente al plan. Muestra una curva de saldo, la caja a fin de año, el efecto de cada palanca y un comparador mes a mes. Parecido a un modelo de escenarios o what-if de cash flow.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -35,7 +35,7 @@ h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line
 </style>
 <header class="top band"><div class="wrap">
   <h1>Simulador de caja</h1>
-  <p>¿Qué pasa con la caja si cambia una decisión? Mueve las palancas y mira al momento el saldo de cada mes frente al plan.</p>
+  <p>¿Qué pasa con la caja si cambia una decisión? Parte del plan base, crea versiones con hipótesis concretas mes a mes y compara cómo queda la caja de cada mes.</p>
   <span class="sample">Cifras de ejemplo, no son datos de Freshly.</span>
 </div></header>
 
@@ -71,181 +71,446 @@ select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:1
 .fig{position:relative;min-height:340px;height:clamp(340px,40vw,410px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:13px;fill:var(--mut);font-family:Inter,sans-serif}
+.tip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgb(0 0 0/.14);padding:8px 12px;font-size:13px;min-width:12em}
+.tip b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:15px;margin-bottom:4px}
+.tip div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;white-space:nowrap}
+.tip div span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.tip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.tip .d{color:var(--mut);margin-top:2px}
+.fig svg .hit{cursor:pointer}
+.alerta{margin:0 0 10px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--dn) 12%,transparent);color:var(--ink);font-size:14px}
+.alerta b{color:var(--dn)}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
 </style>
 
-<main class="band"><div class="wrap main">
-  <section class="out" aria-label="Resultado">
+<style>
+.vers{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}
+.vers .v{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
+.vers .v[data-sel=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.vers .v button{font:600 14px Inter,sans-serif;min-height:40px;border:0;background:none;color:var(--ink);cursor:pointer;padding:0 12px;display:inline-flex;align-items:center;gap:8px}
+.vers .v button.eye{padding:0 10px 0 2px;color:var(--mut);font-weight:500;font-size:13px}
+.vers .v button.eye[aria-pressed=false]{text-decoration:line-through;opacity:.6}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.dot.pl{background:none;border:2px dashed var(--base)}
+.btn{font:600 14px Inter,sans-serif;min-height:40px;padding:0 16px;border-radius:999px;border:1px dashed var(--acc);background:none;color:var(--acc);cursor:pointer}
+.btn.solid{border:0;background:var(--acc);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px;border-style:solid}
+.btn.del{border:1px solid var(--line);color:var(--dn);border-radius:10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px 24px;align-items:end;margin-bottom:12px}
+.read .k{font-size:13px;color:var(--mut)}
+.read .big{font-size:clamp(26px,2.8vw,36px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read .vs{font-size:13px;color:var(--mut);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mut);margin:4px 0 6px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
+.legend i.b{border-top:2px dashed var(--base)}
+.legend i.g{height:10px;border:0;background:color-mix(in srgb,var(--up) 22%,transparent)}
+.fig{position:relative;min-height:340px;height:clamp(340px,36vw,420px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-size:13px;fill:var(--mut);font-family:Inter,sans-serif}
+.tip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgb(0 0 0/.14);padding:8px 12px;font-size:13px;min-width:12em}
+.tip b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:15px;margin-bottom:4px}
+.tip div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;white-space:nowrap}
+.tip div span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.tip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.tip .d{color:var(--mut);margin-top:2px}
+.alerta{margin:0 0 10px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--dn) 12%,transparent);font-size:14px}
+.alerta b{color:var(--dn)}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.grid2{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(18px,2.5vw,32px)}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}.sum{order:2}}
+.sum{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14px;align-self:start}
+.sum h3{margin:0 0 2px;font-size:17px;display:flex;align-items:center;gap:8px}
+.sum .sub{color:var(--mut);font-size:13px;margin:0 0 10px}
+.sum ul{list-style:none;margin:0;padding:0}
+.sum li{padding:9px 0;border-top:1px solid var(--line)}
+.sum li .h{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.sum li .h span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum li .dt{color:var(--mut);font-size:13px;margin-top:2px}
+.sum .tot{display:flex;justify-content:space-between;gap:10px;border-top:2px solid var(--ink);padding-top:9px;margin-top:2px;font-weight:700}
+.sum .empty{padding:8px 0;color:var(--mut)}
+.sec{margin-top:clamp(28px,4vw,44px)}
+.sec h2{font-size:24px;margin:0 0 6px}
+.sec>p{margin:0 0 12px;color:var(--mut);font-size:14px;max-width:80ch}
+.ed{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,22px)}
+.edtop{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}
+.edtop label{font-size:13px;color:var(--mut);display:grid;gap:4px;flex:1 1 18em;max-width:28em}
+.ed input,.ed select{font:15px Inter,sans-serif;min-height:40px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ed input[type=number]{width:100%;text-align:right;font-variant-numeric:tabular-nums;padding:0 6px}
+.ed input[type=number].nz{border-color:var(--acc);font-weight:600}
+.ed h3{font-size:16px;margin:22px 0 4px}
+.ed h3 small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.ed .hint{font-size:13px;color:var(--mut);margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--mut);font-weight:500;font-size:13px}
+table.mx td{padding:4px 3px;border-bottom:0}
+table.mx td:first-child{padding-right:10px;font-weight:600;font-size:14px;min-width:10em}
+table.mx input{min-width:4.6em}
+table.mx td.tot{font-weight:600;padding-left:10px}
+.helper{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0 0;font-size:13px;color:var(--mut)}
+.helper label{display:grid;gap:3px}
+.helper input[type=number]{width:6em}
+table.rows td{padding:4px 4px;border-bottom:0;text-align:left}
+table.rows th{text-align:left}
+table.rows td.n{text-align:right;color:var(--mut);font-size:13px}
+table.rows input[type=number]{width:7em}
+table.rows input[type=text]{width:100%;min-width:10em}
+.x{font:600 18px Inter,sans-serif;width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mut);cursor:pointer}
+.warn{color:var(--dn);font-size:12px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.bar .t{height:14px;background:var(--panel);border-radius:4px;position:relative}
+.bar .t b{position:absolute;top:0;bottom:0;left:0;border-radius:4px;background:var(--up)}
+.bar .t b.neg{background:var(--dn)}
+.bar .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:6.5em}
+.empty{font-size:14px;color:var(--mut)}
+tr.sel td{font-weight:600}
+tr.dif td{font-weight:600}
+td.up{color:var(--up)}td.dn{color:var(--dn)}
+.tag{font-size:13px;color:var(--mut);white-space:normal;text-align:left!important;min-width:16em}
+td .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+<main class="band"><div class="wrap">
+  <div class="vers" id="vers" role="group" aria-label="Versiones"></div>
+
+  <section aria-label="Resultado">
     <div class="read" id="read"></div>
-    <div class="legend"><span><i></i>Escenario</span><span><i class="b"></i>Plan</span><span><i class="g"></i>Diferencia de caja</span></div>
-    <div class="fig"><svg id="chart" role="img" aria-label="Saldo de caja a fin de cada mes, escenario frente al plan"></svg></div>
+    <p class="alerta" id="alerta" role="status" hidden></p>
+    <div class="grid2">
+    <aside class="sum" id="sum" aria-label="Resumen de hipótesis"></aside>
+    <div class="chartbox">
+    <div class="legend" id="legend"></div>
+    <div class="fig"><div class="tip" id="tip" hidden></div><svg id="chart" role="img" aria-label="Saldo de caja a fin de cada mes: plan base y versiones"></svg></div>
     <p class="note" id="fuera"></p>
+    </div></div>
   </section>
 
-  <form class="ctl" id="ctl" aria-label="Palancas" onsubmit="return false">
-    <div class="presets" role="group" aria-label="Escenarios">
-      <button type="button" data-p="plan">Plan</button>
-      <button type="button" data-p="campana">Campaña online</button>
-      <button type="button" data-p="b2b">Más B2B</button>
-      <button type="button" data-p="inversion">Inversión</button>
-    </div>
+  <section class="sec" aria-label="Hipótesis">
+    <h2 id="edh">Hipótesis de la versión</h2>
+    <p id="edp"></p>
+    <div class="ed" id="ed"></div>
+  </section>
 
-    <div class="grp">
-      <h3>1 · Ventas online</h3>
-      <div class="row"><label for="p">Variación sobre el plan</label><output id="po"></output>
-        <input type="range" id="p" min="-10" max="20" step="5"></div>
-      <p class="hint">Se cobran el mismo mes. Incluye pasarelas (2 %), logística (8 %, a 60 días) e IVA del mes siguiente.</p>
-    </div>
-
-    <div class="grp">
-      <h3>2 · Ventas B2B</h3>
-      <div class="row"><label for="q">Variación sobre el plan</label><output id="qo"></output>
-        <input type="range" id="q" min="-10" max="40" step="5"></div>
-      <div class="row"><label for="n">Plazo de cobro de las ventas nuevas</label><output id="no"></output>
-        <input type="range" id="n" min="0" max="3" step="1"></div>
-      <p class="hint">El IVA se paga el mes siguiente a la venta, aunque el cliente aún no haya pagado.</p>
-    </div>
-
-    <div class="grp">
-      <h3>3 · Inversión en marketing</h3>
-      <div class="row"><label for="r">Variación sobre el plan</label><output id="ro"></output>
-        <input type="range" id="r" min="-30" max="20" step="5"></div>
-      <p class="hint">Solo el pago. El efecto en ventas se ve en la palanca 1.</p>
-    </div>
-
-    <div class="grp">
-      <h3>4 · Inversión puntual</h3>
-      <div class="row"><label for="inv">Importe</label><output id="invo"></output>
-        <input type="range" id="inv" min="0" max="1000" step="50"></div>
-      <div class="pair"><label>Mes de pago<select id="im"></select></label></div>
-    </div>
-  </form>
-
-  <section class="more" aria-label="Detalle">
-    <style>
-    .more h2{font-size:24px;margin:0 0 6px}
-    .more p{margin:0 0 12px;color:var(--mut);font-size:14px}
-    .more>div+div{margin-top:28px}
-    .bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;align-items:center;gap:10px;margin:8px 0;font-size:14px}
-    .bar .t{height:14px;background:var(--panel);border-radius:4px;position:relative}
-    .bar .t b{position:absolute;top:0;bottom:0;left:0;border-radius:4px;background:var(--up)}
-    .bar .t b.neg{background:var(--dn)}
-    .bar .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:6.5em}
-    .empty{font-size:14px;color:var(--mut)}
-    .scroll{overflow-x:auto}
-    table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-    th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
-    th:first-child,td:first-child{text-align:left}
-    thead th{color:var(--mut);font-weight:500}
-    tr.dif td{font-weight:600}
-    td.up{color:var(--up)}td.dn{color:var(--dn)}
-    @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
-    </style>
+  <section class="sec" aria-label="Comparativa">
     <div>
-      <h2>Qué aporta cada palanca</h2>
-      <p>Efecto en la caja a fin de año de cada palanca activa, aplicada sola frente al plan.</p>
-      <div id="bars"></div>
+      <h2>Comparativa de versiones</h2>
+      <p class="note" style="margin:0 0 12px">Cada versión frente al plan base, en miles de euros.</p>
+      <div class="scroll"><table id="cmp"></table></div>
     </div>
-    <div>
-      <h2>Comparador mes a mes</h2>
-      <p>Saldo a fin de mes, en miles de euros.</p>
-      <div class="scroll"><table id="tbl"></table></div>
-    </div>
+  </section>
+
+  <section class="sec" aria-label="Mes a mes">
+    <h2>Comparador mes a mes</h2>
+    <p class="note" style="margin:0 0 12px">Saldo a fin de mes, en miles de euros.</p>
+    <div class="scroll"><table id="tbl"></table></div>
   </section>
 </div></main>
 
 <script>
 {
 const M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-const D={ini:3500,
-  on:[1400,1150,1250,1300,1500,1450,1900,1100,1250,1350,2600,1700],
-  re:[140,110,120,120,130,130,150,110,110,120,170,210],
-  b2:[300,320,350,330,340,320,300,280,340,360,380,300],
-  mk:[60,50,55,55,60,60,70,50,55,60,110,80],
-  ap:[300,460,450,330,510,530,560,460,400,360,690,450],
-  mt:[220,300,310,250,470,420,380,250,330,320,690,370],
-  lo:[70,90,85,75,130,110,110,70,85,70,200,140],
-  eq:[420,420,420,430,430,430,620,430,430,430,430,620],
-  im:[480,150,250,560,180,260,690,170,250,600,190,300],
-  es:Array(12).fill(180),pr:Array(12).fill(80)};
-const BASE={p:0,q:0,n:2,r:0,inv:0,im:5};
-const PRE={plan:{},campana:{p:15,r:20},b2b:{q:25,n:2},inversion:{inv:500,im:5}};
-let st={...BASE,...PRE.campana},act='campana';
+const MF=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+/* Cifras de ejemplo con la estacionalidad típica de la tesorería: rebajas de verano y Black Friday,
+   agosto flojo, impuestos trimestrales (ene, abr, jul, oct), pagas extra en julio y diciembre,
+   logística que se paga dos meses después de los picos de venta. */
+const D={ini:1900,
+  on:[1250,900,1150,1050,1450,2100,2900,650,950,850,3200,1050],
+  re:[170,120,130,140,160,180,210,120,130,120,220,260],
+  b2:[420,380,520,470,560,480,610,520,450,560,400,380],
+  mk:[70,55,60,60,75,85,100,45,60,60,130,90],
+  ap:[200,260,380,520,420,330,260,560,620,420,300,180],
+  mt:[700,520,500,560,660,980,820,300,560,620,1050,520],
+  lo:[380,220,120,150,170,160,260,420,120,160,150,480],
+  eq:[260,260,260,265,265,265,430,265,265,265,265,430],
+  im:[720,160,180,560,140,170,760,150,190,620,180,440],
+  es:[260,255,260,262,258,265,262,250,260,262,265,270],
+  pr:Array(12).fill(28)};
+/* filas de la matriz de variaciones (K€, neto sin IVA salvo marketing) */
+const ROWS=[
+  {id:'on',n:'Ventas online',plan:m=>D.on[m]/1.21},
+  {id:'re',n:'Ventas retail',plan:m=>D.re[m]/1.21},
+  {id:'b2',n:'Ventas B2B',plan:m=>D.b2[m]/1.21},
+  {id:'mk',n:'Ventas marketplace',plan:m=>D.mk[m]/1.21},
+  {id:'mt',n:'Gasto en marketing',plan:m=>D.mt[m]}];
+const CLI={eci:['El Corte Inglés',3.45],dru:['Druni',4],bon:['Bonpreu',4.04]};
+const COL=['light-dark(#d9692c,#f08a4b)','light-dark(#2f6f9f,#6fa8d6)','light-dark(#8e4fa3,#c08ad3)','light-dark(#b07d12,#e0b54a)','light-dark(#2e8584,#62c0bf)','light-dark(#a8475f,#e07b93)','light-dark(#5a3d2c,#c9a58c)'];
+const KEY='freshly-simulador-versiones-v2';
 const $=id=>document.getElementById(id);
 const f=v=>{const r=Math.round(v),s=Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (r<0?'−':'')+s};
 const k=v=>f(v)+' K€';
 const ks=v=>(Math.round(v)>0?'+':'')+k(v);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const mName=i=>i<12?M[i]:M[i-12]+' (año sig.)';
+const blank=()=>({mx:Object.fromEntries(ROWS.map(r=>[r.id,Array(12).fill(0)])),an:[],pg:[],iy:[]});
+const clone=o=>JSON.parse(JSON.stringify(o));
 
-function sim(c){
-  const ci=[],pa=[];let fuera=0;
-  for(let m=0;m<12;m++){ci[m]=D.on[m]+D.re[m]+D.b2[m]+D.mk[m];pa[m]=D.ap[m]+D.mt[m]+D.lo[m]+D.eq[m]+D.im[m]+D.es[m]+D.pr[m]}
-  if(c.p){for(let m=0;m<12;m++){const d=D.on[m]*c.p/100,n=d/1.21;ci[m]+=d;pa[m]+=.02*n;if(m+1<12)pa[m+1]+=.21*n*.9;if(m+2<12)pa[m+2]+=.08*n*1.21}}
-  if(c.q){for(let m=0;m<12;m++){const d=D.b2[m]*c.q/100,n=d/1.21;if(m+c.n<12)ci[m+c.n]+=d;else fuera+=d;if(m+1<12)pa[m+1]+=.21*n*.96;if(m+2<12)pa[m+2]+=.04*n*1.21}}
-  if(c.r){for(let m=0;m<12;m++)pa[m]+=D.mt[m]*c.r/100}
-  if(c.inv)pa[c.im]+=c.inv;
-  let s=D.ini;const sal=ci.map((x,m)=>s+=x-pa[m]);
-  return {sal,fuera};
+/* modelo */
+function parts(c){
+  const ci=Array(12).fill(0),pa=Array(12).fill(0);let fuera=0;
+  const add=(a,m,v)=>{if(m<12)a[m]+=v};
+  for(let m=0;m<12;m++){
+    const on=c.mx.on[m],re=c.mx.re[m],b2=c.mx.b2[m],mk=c.mx.mk[m],neto=on+re+b2+mk;
+    ci[m]+=(on+re+mk)*1.21;
+    if(m+2<12)ci[m+2]+=b2*1.21;else fuera+=b2*1.21;
+    pa[m]+=.018*on;                 // pasarelas, mes en curso
+    add(pa,m+1,.21*neto*.92);       // IVA neto de logística, mes siguiente
+    add(pa,m+2,.08*neto*1.21);      // logística a 60 días, con IVA
+    pa[m]+=c.mx.mt[m];
+  }
+  c.an.forEach(a=>{if(!(a.imp>0)||a.mc<=a.ma)return;const cost=a.imp*a.tipo/100*(a.mc-a.ma)/12;ci[a.ma]+=a.imp-cost;add(ci,a.mc,-a.imp)});
+  c.pg.forEach(p=>{if(p.imp)pa[p.m]+=p.imp});
+  c.iy.forEach(p=>{if(p.imp)ci[p.m]+=p.imp});
+  return {ci,pa,fuera};
 }
+function sim(c){
+  const P=parts(c);let s=D.ini;
+  const sal=[];for(let m=0;m<12;m++){const cb=D.on[m]+D.re[m]+D.b2[m]+D.mk[m],pb=D.ap[m]+D.mt[m]+D.lo[m]+D.eq[m]+D.im[m]+D.es[m]+D.pr[m];s+=cb-pb+P.ci[m]-P.pa[m];sal.push(s)}
+  return {sal,fuera:P.fuera};
+}
+const BASE=blank();
 const lowest=sal=>{let mi=0;sal.forEach((v,i)=>{if(v<sal[mi])mi=i});return mi};
+function range(a){const nz=a.map((v,i)=>v?i:-1).filter(i=>i>=0);if(!nz.length)return'';const a0=nz[0],a1=nz[nz.length-1];return a0===a1?M[a0].toLowerCase():M[a0].toLowerCase()+'–'+M[a1].toLowerCase()}
+function desc(c){
+  const t=[];
+  ROWS.forEach(r=>{const a=c.mx[r.id],s=a.reduce((x,y)=>x+y,0);if(a.some(v=>v))t.push(`${r.n} ${ks(s)} (${range(a)})`)});
+  const an=c.an.filter(a=>a.imp>0);
+  if(an.length){const by={};an.forEach(a=>{(by[a.cli]=by[a.cli]||[]).push(a)});
+    Object.entries(by).forEach(([cl,l])=>t.push(`Anticipo ${CLI[cl][0]} ${k(l.reduce((x,a)=>x+a.imp,0))} (${l.map(a=>M[a.ma].toLowerCase()+'→'+mName(a.mc).toLowerCase()).join(', ')})`))}
+  c.pg.filter(p=>p.imp).forEach(p=>t.push(`${p.txt||'Pago puntual'} ${k(p.imp)} (${M[p.m].toLowerCase()})`));
+  c.iy.filter(p=>p.imp).forEach(p=>t.push(`${p.txt||'Entrada de dinero'} +${k(p.imp)} (${M[p.m].toLowerCase()})`));
+  return t.join(' · ')||'Sin cambios sobre el plan';
+}
 
-$('im').innerHTML=M.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
-const ids=['p','q','n','r','inv','im'];
-const toForm=()=>ids.forEach(id=>$(id).value=st[id]);
-const fromForm=()=>ids.forEach(id=>st[id]=+$(id).value);
-const pct=v=>(v>0?'+':'')+v+' %';
+/* estado */
+let V=[],sel=-1,seq=0;
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.V)){V=o.V;seq=o.seq||V.length}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({V,seq}))}catch(e){}};
+const colOf=v=>COL[v.ci%COL.length];
+const cur=()=>sel>=0?V[sel].c:BASE;
 
-let base,esc;
-function render(){
-  base=sim(BASE);esc=sim(st);
-  $('po').textContent=pct(st.p);$('qo').textContent=pct(st.q);$('ro').textContent=pct(st.r);
-  $('no').textContent=st.n===0?'al contado':st.n+(st.n>1?' meses':' mes');$('invo').textContent=k(st.inv);
-  document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===act));
-  const eb=esc.sal[11],bb=base.sal[11],mi=lowest(esc.sal),mb=lowest(base.sal);
-  $('read').innerHTML=`
-    <div><div class="k">Caja a fin de año</div><div class="big">${k(eb)}</div><div class="vs">plan ${k(bb)}</div></div>
-    <div><div class="k">Diferencia con el plan</div><div class="big" style="color:var(${eb-bb>=0?'--up':'--dn'})">${ks(eb-bb)}</div><div class="vs">a 31 de diciembre</div></div>
-    <div><div class="k">Saldo más bajo del año</div><div class="big">${k(esc.sal[mi])}</div><div class="vs">${M[mi]} · plan ${k(base.sal[mb])}</div></div>`;
-  $('fuera').textContent=esc.fuera>0?`${k(esc.fuera)} de ventas B2B nuevas se cobran ya el año siguiente.`:'';
-  bars();table();draw();
+function newVersion(){
+  seq++;const used=new Set(V.map(v=>v.ci));let ci=0;while(used.has(ci)&&ci<COL.length)ci++;if(ci>=COL.length)ci=seq%COL.length;
+  V.push({name:'Versión '+seq,c:clone(cur()),show:true,ci});sel=V.length-1;save();render();
+  const n=$('vname');if(n){n.focus();n.select()}
+}
+
+const opts=(n,v,from=0)=>Array.from({length:n},(_,i)=>i+from).map(i=>`<option value="${i}"${i===v?' selected':''}>${mName(i)}</option>`).join('');
+function renderEditor(){
+  if(sel<0){
+    $('edh').textContent='Plan base';
+    $('edp').textContent='Es el punto de partida y no se modifica. Para probar una hipótesis, crea una versión y detalla mes a mes qué cambia.';
+    $('ed').innerHTML=`<button type="button" class="btn solid" data-act="add">+ Nueva versión</button>`;return}
+  const c=V[sel].c;
+  $('edh').textContent='Hipótesis de la versión';
+  $('edp').textContent='Detalla qué cambia y en qué mes, como en la pestaña Inputs del simulador. Todo en miles de euros. Los cambios se guardan solos.';
+  let h=`<div class="edtop"><label>Nombre de la versión<input type="text" id="vname" maxlength="48" value="${esc(V[sel].name)}"></label><button type="button" class="btn sm del" data-act="del">Borrar versión</button></div>`;
+  h+=`<h3>1 · Cambios en ventas y marketing, por mes<small>K€ netos sin IVA · en positivo o negativo</small></h3>
+  <p class="hint">Online, retail y marketplace se cobran el mismo mes; B2B, a 60 días. Sobre las ventas nuevas se calculan solos el IVA (mes siguiente), la logística (8 %, a 60 días) y las pasarelas del online (1,8 %). El marketing es el pago de cada mes.</p>
+  <div class="scroll"><table class="mx"><thead><tr><th></th>${M.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  ROWS.forEach(r=>{const a=c.mx[r.id];h+=`<tr><td>${r.n}</td>${a.map((v,i)=>`<td><input type="number" step="10" data-mx="${r.id}" data-m="${i}" value="${v||''}" placeholder="0" aria-label="${r.n} ${MF[i]}" class="${v?'nz':''}"></td>`).join('')}<td class="tot" id="tot-${r.id}">${ks(a.reduce((x,y)=>x+y,0))}</td></tr>`});
+  h+=`</tbody></table></div>
+  <div class="helper"><b style="color:var(--ink)">Rellenar en %:</b>
+    <label>Fila<select id="hr">${ROWS.map(r=>`<option value="${r.id}">${r.n}</option>`).join('')}</select></label>
+    <label>% sobre el plan<input type="number" id="hp" step="5" value="-10"></label>
+    <label>Desde<select id="hd">${opts(12,0)}</select></label>
+    <label>Hasta<select id="hh">${opts(12,11)}</select></label>
+    <button type="button" class="btn sm" data-act="fill">Aplicar</button>
+    <button type="button" class="btn sm" data-act="clear">Vaciar fila</button></div>`;
+  h+=`<h3>2 · Anticipos de cobros B2B<small>se cobra antes y se resta del mes en que se habría cobrado</small></h3>
+  <div class="scroll"><table class="rows"><thead><tr><th>Cliente</th><th>Mes del anticipo</th><th>Mes de cobro previsto</th><th>Importe (K€)</th><th>Coste anual (%)</th><th>Coste (K€)</th><th></th></tr></thead><tbody>`;
+  c.an.forEach((a,i)=>{const cost=a.imp>0&&a.mc>a.ma?a.imp*a.tipo/100*(a.mc-a.ma)/12:0;
+    h+=`<tr><td><select data-an="${i}" data-f="cli">${Object.entries(CLI).map(([id,[n]])=>`<option value="${id}"${id===a.cli?' selected':''}>${n}</option>`).join('')}</select></td>
+    <td><select data-an="${i}" data-f="ma">${opts(12,a.ma)}</select></td>
+    <td><select data-an="${i}" data-f="mc">${opts(14,a.mc)}</select>${a.mc<=a.ma?'<div class="warn">Tiene que ser posterior al anticipo</div>':''}</td>
+    <td><input type="number" step="10" min="0" data-an="${i}" data-f="imp" value="${a.imp||''}" placeholder="0"></td>
+    <td><input type="number" step="0.05" min="0" data-an="${i}" data-f="tipo" value="${a.tipo}"></td>
+    <td class="n">${cost?(Math.round(cost*10)/10).toLocaleString('es-ES',{minimumFractionDigits:1}):'—'}</td>
+    <td><button type="button" class="x" data-act="rman" data-i="${i}" aria-label="Quitar anticipo">×</button></td></tr>`});
+  h+=`</tbody></table></div><button type="button" class="btn sm" data-act="addan">+ Añadir anticipo</button>`;
+  const rowsTbl=(key,title,sub,btn,lbl)=>{let x=`<h3>${title}<small>${sub}</small></h3><div class="scroll"><table class="rows"><thead><tr><th>Concepto</th><th>Mes</th><th>Importe (K€)</th><th></th></tr></thead><tbody>`;
+    c[key].forEach((p,i)=>{x+=`<tr><td><input type="text" data-${key}="${i}" data-f="txt" value="${esc(p.txt)}" placeholder="${lbl}"></td><td><select data-${key}="${i}" data-f="m">${opts(12,p.m)}</select></td><td><input type="number" step="10" min="0" data-${key}="${i}" data-f="imp" value="${p.imp||''}" placeholder="0"></td><td><button type="button" class="x" data-act="rm${key}" data-i="${i}" aria-label="Quitar">×</button></td></tr>`});
+    return x+`</tbody></table></div><button type="button" class="btn sm" data-act="add${key}">${btn}</button>`};
+  h+=rowsTbl('pg','3 · Pagos puntuales','inversiones u otros pagos que no están en el plan','+ Añadir pago','Ej.: maquinaria');
+  h+=rowsTbl('iy','4 · Entradas de dinero nuevo','préstamos, ampliaciones u otros ingresos que no están en el plan','+ Añadir entrada','Ej.: préstamo');
+  $('ed').innerHTML=h;
+}
+function renderVers(){
+  let h=`<span class="v" data-sel="${sel<0}"><button type="button" data-s="-1"><span class="dot pl"></span>Plan base</button></span>`;
+  V.forEach((v,i)=>{h+=`<span class="v" data-sel="${sel===i}"><button type="button" data-s="${i}"><span class="dot" style="background:${colOf(v)}"></span><span class="vn">${esc(v.name)}</span></button><button type="button" class="eye" data-e="${i}" aria-pressed="${v.show}" aria-label="Ver ${esc(v.name)} en el gráfico" title="Ver en el gráfico">ver</button></span>`});
+  h+=`<button type="button" class="btn" data-act="add">+ Nueva versión</button>`;
+  $('vers').innerHTML=h;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const a=b.dataset.act,c=sel>=0?V[sel].c:null;
+  if(a==='add'){newVersion();return}
+  if(b.dataset.s!==undefined){sel=+b.dataset.s;render();return}
+  if(b.dataset.e!==undefined){const v=V[+b.dataset.e];v.show=!v.show;save();render(false);renderVers();return}
+  if(!c)return;
+  if(a==='del'){if(!confirmDel(b))return;V.splice(sel,1);sel=-1}
+  else if(a==='fill'){const r=ROWS.find(x=>x.id===$('hr').value),p=+$('hp').value||0,d=+$('hd').value,h=+$('hh').value;for(let m=Math.min(d,h);m<=Math.max(d,h);m++)c.mx[r.id][m]=Math.round(r.plan(m)*p/100)}
+  else if(a==='clear'){c.mx[$('hr').value].fill(0)}
+  else if(a==='addan'){const l=c.an[c.an.length-1];c.an.push({cli:l?l.cli:'eci',ma:l?Math.min(11,l.ma+1):6,mc:l?Math.min(13,l.mc+1):8,imp:0,tipo:l?l.tipo:CLI.eci[1]})}
+  else if(a==='rman')c.an.splice(+b.dataset.i,1);
+  else if(a==='addpg')c.pg.push({txt:'',m:5,imp:0});
+  else if(a==='rmpg')c.pg.splice(+b.dataset.i,1);
+  else if(a==='addiy')c.iy.push({txt:'',m:5,imp:0});
+  else if(a==='rmiy')c.iy.splice(+b.dataset.i,1);
+  else return;
+  save();render();
+});
+function confirmDel(b){if(b.dataset.armed){return true}b.dataset.armed=1;b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Borrar versión'}},3000);return false}
+const onEdit=e=>{
+  const t=e.target;if(sel<0)return;const c=V[sel].c;
+  if(t.id==='vname'){V[sel].name=t.value||'Sin nombre';save();const sp=document.querySelector(`#vers button[data-s="${sel}"] .vn`);if(sp)sp.textContent=V[sel].name;tables();legend();return}
+  let full=false;
+  if(t.dataset.mx){c.mx[t.dataset.mx][+t.dataset.m]=+t.value||0;t.classList.toggle('nz',!!(+t.value));const a=c.mx[t.dataset.mx];$('tot-'+t.dataset.mx).textContent=ks(a.reduce((x,y)=>x+y,0))}
+  else if(t.dataset.an!==undefined){const a=c.an[+t.dataset.an],fl=t.dataset.f;
+    if(fl==='cli'){a.cli=t.value;a.tipo=CLI[t.value][1];full=true}else if(fl==='ma'||fl==='mc'){a[fl]=+t.value;full=true}else a[fl]=+t.value||0;
+    if(e.type==='change')full=true}
+  else for(const key of ['pg','iy'])if(t.dataset[key]!==undefined){const p=c[key][+t.dataset[key]];p[t.dataset.f]=t.dataset.f==='txt'?t.value:+t.value||0}
+  else return;
+  save();if(full&&e.type==='change')render();else render(false);
+};
+document.addEventListener('input',e=>{if(e.target.closest('#ed'))onEdit(e)});
+document.addEventListener('change',e=>{if(e.target.closest('#ed')&&(e.target.tagName==='SELECT'||e.target.dataset.an!==undefined))onEdit(e)});
+
+let base,R=[];
+function render(full=true){
+  base=sim(BASE);R=V.map(v=>sim(v.c));
+  if(full){renderVers();renderEditor()}
+  const bb=base.sal[11],mb=lowest(base.sal);
+  if(sel<0){
+    let best=-1;R.forEach((r,i)=>{if(best<0||r.sal[11]>R[best].sal[11])best=i});
+    $('read').innerHTML=`
+      <div><div class="k">Caja a fin de año · plan</div><div class="big">${k(bb)}</div><div class="vs">saldo inicial ${k(D.ini)}</div></div>
+      <div><div class="k">Saldo más bajo del año</div><div class="big">${k(base.sal[mb])}</div><div class="vs">${M[mb]}</div></div>
+      <div><div class="k">Versiones creadas</div><div class="big">${V.length}</div><div class="vs">${best>=0?'mejor: '+esc(V[best].name)+' '+ks(R[best].sal[11]-bb):'aún ninguna'}</div></div>`;
+    $('fuera').textContent='';$('alerta').hidden=true;
+  }else{
+    const e=R[sel],eb=e.sal[11],mi=lowest(e.sal);
+    $('read').innerHTML=`
+      <div><div class="k">Caja a fin de año</div><div class="big">${k(eb)}</div><div class="vs">plan ${k(bb)}</div></div>
+      <div><div class="k">Diferencia con el plan</div><div class="big" style="color:var(${eb-bb>=0?'--up':'--dn'})">${ks(eb-bb)}</div><div class="vs">a 31 de diciembre</div></div>
+      <div><div class="k">Saldo más bajo del año</div><div class="big" style="${e.sal[mi]<0?'color:var(--dn)':''}">${k(e.sal[mi])}</div><div class="vs">${M[mi]} · plan ${k(base.sal[mb])}</div></div>`;
+    const neg=e.sal.map((v,i)=>[v,i]).filter(x=>x[0]<0);
+    $('alerta').hidden=!neg.length;
+    if(neg.length)$('alerta').innerHTML=`<b>En negativo ${neg.length>1?'en '+neg.length+' meses':'en '+MF[neg[0][1]]}.</b> ${neg.map(([v,i])=>M[i]+' '+k(v)).join(' · ')}. Puedes probar a anticipar cobros B2B de esos meses.`;
+    $('fuera').textContent=e.fuera>0?`${k(e.fuera)} de ventas B2B nuevas se cobran ya el año siguiente.`:'';
+  }
+  legend();summary();tables();draw();
+}
+function legend(){
+  let h=`<span><i class="b"></i>Plan base</span>`;
+  V.forEach((v,i)=>{if(v.show||i===sel)h+=`<span><i style="border-top-color:${colOf(v)}${i===sel?';border-top-width:4px':''}"></i>${esc(v.name)}</span>`});
+  if(sel>=0)h+=`<span><i class="g"></i>Diferencia de ${esc(V[sel].name)}</span>`;
+  $('legend').innerHTML=h;
+}
+function summary(){
+  const el=$('sum'),bb=base.sal[11];
+  if(sel<0){const mb=lowest(base.sal),mx=base.sal.indexOf(Math.max(...base.sal));
+    const ventas=D.on.concat(D.re,D.b2,D.mk).reduce((a,b)=>a+b,0);
+    el.innerHTML=`<h3><span class="dot pl"></span>Plan base</h3><p class="sub">Previsión sin cambios. Cifras de ejemplo.</p><ul>
+      <li><div class="h"><span>Cobros por ventas</span><span>${k(ventas)}</span></div><div class="dt">Picos en julio (rebajas) y noviembre (Black Friday); agosto, el mes más flojo.</div></li>
+      <li><div class="h"><span>Mes más alto</span><span>${k(base.sal[mx])}</span></div><div class="dt">${MF[mx]}</div></li>
+      <li><div class="h"><span>Mes más bajo</span><span>${k(base.sal[mb])}</span></div><div class="dt">${MF[mb]}: coinciden impuestos trimestrales y compras.</div></li></ul>
+      <div class="tot"><span>Caja a fin de año</span><span>${k(bb)}</span></div>`;return}
+  const v=V[sel],c=v.c,L=[];
+  const only=part=>{const b=blank();Object.assign(b,clone(part));return sim(b).sal};
+  ROWS.forEach(r=>{const a=c.mx[r.id];if(a.some(x=>x)){const mx=blank().mx;mx[r.id]=a;const t=a.reduce((x,y)=>x+y,0);
+    L.push([r.n,ks(t),`${range(a)} · efecto a fin de año ${ks(only({mx})[11]-bb)}`])}});
+  c.an.filter(a=>a.imp>0&&a.mc>a.ma).forEach(a=>{const cost=a.imp*a.tipo/100*(a.mc-a.ma)/12;
+    L.push(['Anticipo '+CLI[a.cli][0],'+'+k(a.imp),`cobro de ${mName(a.mc).toLowerCase()} adelantado a ${MF[a.ma]} · coste ${(Math.round(cost*10)/10).toLocaleString('es-ES')} K€`])});
+  c.pg.filter(p=>p.imp).forEach(p=>L.push([p.txt||'Pago puntual','−'+k(p.imp),MF[p.m]]));
+  c.iy.filter(p=>p.imp).forEach(p=>L.push([p.txt||'Entrada de dinero','+'+k(p.imp),MF[p.m]]));
+  const e=R[sel],mi=lowest(e.sal);
+  el.innerHTML=`<h3><span class="dot" style="background:${colOf(v)}"></span>${esc(v.name)}</h3><p class="sub">Hipótesis frente al plan base</p>`+
+    (L.length?`<ul>${L.map(([n,a,d])=>`<li><div class="h"><span>${esc(n)}</span><span>${a}</span></div><div class="dt">${esc(d)}</div></li>`).join('')}</ul>`:'<p class="empty">Aún sin hipótesis. Añádelas abajo, en «Hipótesis de la versión».</p>')+
+    `<div class="tot"><span>Saldo más bajo</span><span style="${e.sal[mi]<0?'color:var(--dn)':''}">${k(e.sal[mi])} · ${M[mi]}</span></div>`+
+    `<div class="tot" style="border-top:0;padding-top:4px"><span>Fin de año frente al plan</span><span style="color:var(${e.sal[11]-bb>=0?'--up':'--dn'})">${ks(e.sal[11]-bb)}</span></div>`;
 }
 function bars(){
-  const L=[['Ventas online',{p:st.p},st.p!==0],['Ventas B2B',{q:st.q,n:st.n},st.q!==0],['Marketing',{r:st.r},st.r!==0],['Inversión puntual',{inv:st.inv,im:st.im},st.inv>0]]
-    .filter(x=>x[2]).map(([n,c])=>[n,sim({...BASE,...c}).sal[11]-base.sal[11]]);
-  if(!L.length){$('bars').innerHTML='<p class="empty">Mueve alguna palanca para ver lo que aporta.</p>';return}
+  if(sel<0){$('barsbox').hidden=true;return}
+  $('barsbox').hidden=false;const c=V[sel].c;
+  $('barsp').textContent=`Efecto en la caja a fin de año de cada bloque de «${V[sel].name}», aplicado solo frente al plan.`;
+  const only=part=>{const b=blank();Object.assign(b,clone(part));return sim(b).sal[11]-base.sal[11]};
+  const L=[];
+  ROWS.forEach(r=>{if(c.mx[r.id].some(v=>v)){const mx=blank().mx;mx[r.id]=c.mx[r.id];L.push([r.n,only({mx})])}});
+  if(c.an.some(a=>a.imp>0))L.push(['Anticipos B2B',only({an:c.an})]);
+  if(c.pg.some(p=>p.imp))L.push(['Pagos puntuales',only({pg:c.pg})]);
+  if(c.iy.some(p=>p.imp))L.push(['Entradas de dinero',only({iy:c.iy})]);
+  if(!L.length){$('bars').innerHTML='<p class="empty">Añade alguna hipótesis para ver lo que aporta.</p>';return}
   const mx=Math.max(...L.map(x=>Math.abs(x[1])),1);
-  $('bars').innerHTML=L.map(([n,v])=>`<div class="bar"><span>${n}</span><span class="t"><b class="${v<0?'neg':''}" style="width:${Math.abs(v)/mx*100}%"></b></span><span class="v">${ks(v)}</span></div>`).join('');
+  $('bars').innerHTML=L.map(([n,v])=>`<div class="bar"><span>${n}</span><span class="t"><b class="${v<0?'neg':''}" style="width:${Math.abs(v)/mx*100}%"></b></span><span class="v">${ks(v)}</span></div>`).join('')+
+    (c.an.some(a=>a.imp>0)?'<p class="note">Un anticipo solo adelanta el cobro: a fin de año resta su coste, salvo que el cobro previsto fuera ya del año siguiente.</p>':'');
 }
-function table(){
-  const d=esc.sal.map((v,i)=>v-base.sal[i]);
-  const row=(n,a,cl)=>`<tr class="${cl||''}"><td>${n}</td>${a.map(v=>`<td class="${cl==='dif'?(Math.round(v)>0?'up':Math.round(v)<0?'dn':''):''}">${cl==='dif'&&Math.round(v)>0?'+':''}${f(v)}</td>`).join('')}</tr>`;
-  $('tbl').innerHTML=`<thead><tr><th></th>${M.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`+row('Plan',base.sal)+row('Escenario',esc.sal)+row('Diferencia',d,'dif')+'</tbody>';
+function tables(){
+  const bb=base.sal[11],mb=lowest(base.sal);
+  const sw=v=>v?`<span class="sw" style="background:${colOf(v)}"></span>`:'<span class="sw" style="border:2px dashed var(--base);width:10px;height:10px"></span>';
+  let h=`<thead><tr><th>Versión</th><th style="text-align:left">Hipótesis</th><th>Caja fin de año</th><th>Frente al plan</th><th>Saldo más bajo</th></tr></thead><tbody>`;
+  h+=`<tr class="${sel<0?'sel':''}"><td>${sw()}Plan base</td><td class="tag">—</td><td>${f(bb)}</td><td>—</td><td>${f(base.sal[mb])} · ${M[mb]}</td></tr>`;
+  V.forEach((v,i)=>{const r=R[i],d=r.sal[11]-bb,mi=lowest(r.sal);
+    h+=`<tr class="${sel===i?'sel':''}"><td>${sw(v)}${esc(v.name)}</td><td class="tag">${esc(desc(v.c))}</td><td>${f(r.sal[11])}</td><td class="${Math.round(d)>0?'up':Math.round(d)<0?'dn':''}">${Math.round(d)>0?'+':''}${f(d)}</td><td class="${r.sal[mi]<0?'dn':''}">${f(r.sal[mi])} · ${M[mi]}</td></tr>`});
+  if(!V.length)h+=`<tr><td colspan="5" class="tag">Crea una versión con «+ Nueva versión» para compararla con el plan.</td></tr>`;
+  $('cmp').innerHTML=h+'</tbody>';
+  const row=(n,a,cl,v)=>`<tr class="${cl||''}"><td>${v===null?'':sw(v)}${n}</td>${a.map(x=>`<td class="${cl==='dif'?(Math.round(x)>0?'up':Math.round(x)<0?'dn':''):(Math.round(x)<0?'dn':'')}">${cl==='dif'&&Math.round(x)>0?'+':''}${f(x)}</td>`).join('')}</tr>`;
+  let t=`<thead><tr><th></th>${M.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`+row('Plan base',base.sal,'',undefined);
+  V.forEach((v,i)=>{t+=row(esc(v.name),R[i].sal,sel===i?'sel':'',v)});
+  if(sel>=0)t+=row('Diferencia '+esc(V[sel].name),R[sel].sal.map((x,i)=>x-base.sal[i]),'dif',null);
+  $('tbl').innerHTML=t+'</tbody>';
 }
-const svg=$('chart');
+const svg=$('chart');let G=null;
 function draw(){
-  if(!esc)return;
+  if(!base)return;
   const W=svg.clientWidth,H=svg.clientHeight,sm=W<520,l=sm?44:60,r=sm?12:20,t=20,b=30;
-  const all=[...base.sal,...esc.sal,0];let lo=Math.min(...all),hi=Math.max(...all);
+  const vis=V.map((v,i)=>i).filter(i=>V[i].show||i===sel);
+  const all=[...base.sal,0];vis.forEach(i=>all.push(...R[i].sal));
+  let lo=Math.min(...all),hi=Math.max(...all);
   const span=hi-lo||1,stp=[250,500,1000,2000].find(s=>span/s<=6)||2000;
   lo=lo>=0?0:Math.floor((lo-span*.06)/stp)*stp;hi=Math.ceil((hi+span*.06)/stp)*stp;
   const x=i=>l+(i+.5)*(W-l-r)/12,y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
   let g='';
   for(let v=lo;v<=hi;v+=stp){if(sm&&((v-lo)/stp)%2)continue;g+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===0?'stroke-width="2"':''}/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${f(v)}</text>`}
-  for(let i=0;i<11;i++){
-    const a=esc.sal[i]-base.sal[i],c=esc.sal[i+1]-base.sal[i+1];
-    const col=(a+c)>=0?'var(--up)':'var(--dn)';
-    g+=`<polygon points="${x(i)},${y(esc.sal[i])} ${x(i+1)},${y(esc.sal[i+1])} ${x(i+1)},${y(base.sal[i+1])} ${x(i)},${y(base.sal[i])}" fill="${col}" opacity=".16"/>`;
-  }
+  if(lo<0)g+=`<rect x="${l}" y="${y(0)}" width="${W-l-r}" height="${y(lo)-y(0)}" fill="var(--dn)" opacity=".07"/><text x="${W-r-6}" y="${y(0)+16}" text-anchor="end" style="fill:var(--dn)">Saldo negativo</text>`;
+  if(sel>=0){const e=R[sel].sal;
+    for(let i=0;i<11;i++){const a=e[i]-base.sal[i],c=e[i+1]-base.sal[i+1];
+      g+=`<polygon points="${x(i)},${y(e[i])} ${x(i+1)},${y(e[i+1])} ${x(i+1)},${y(base.sal[i+1])} ${x(i)},${y(base.sal[i])}" fill="${(a+c)>=0?'var(--up)':'var(--dn)'}" opacity=".16"/>`}}
   const pts=a=>a.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
   g+=`<polyline points="${pts(base.sal)}" fill="none" stroke="var(--base)" stroke-width="2" stroke-dasharray="5 5"/>`;
-  g+=`<polyline points="${pts(esc.sal)}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
-  esc.sal.forEach((v,i)=>{g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${sm?4:5}" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"><title>${M[i]}: ${k(v)} (plan ${k(base.sal[i])})</title></circle>`});
+  const dots=(a,col)=>a.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${sm?4:5}" fill="${v<0?'var(--dn)':col}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  vis.filter(i=>i!==sel).forEach(i=>{g+=`<polyline points="${pts(R[i].sal)}" fill="none" stroke="${colOf(V[i])}" stroke-width="2" stroke-linejoin="round" opacity=".85"/>`});
+  if(sel>=0)g+=`<polyline points="${pts(R[sel].sal)}" fill="none" stroke="${colOf(V[sel])}" stroke-width="3.5" stroke-linejoin="round"/>`+dots(R[sel].sal,colOf(V[sel]));
+  else g+=dots(base.sal,'var(--base)');
   M.forEach((m,i)=>{g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${sm?m[0]:m}</text>`});
-  svg.innerHTML=g;
+  g+=`<line id="cur" y1="${t}" y2="${H-b}" stroke="var(--mut)" stroke-width="1" opacity="0"/>`;
+  const cw=(W-l-r)/12;
+  M.forEach((m,i)=>{g+=`<rect class="hit" data-i="${i}" x="${l+i*cw}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" style="cursor:pointer"/>`});
+  svg.innerHTML=g;G={x,y,vis};
 }
-const ro=new ResizeObserver(draw);ro.observe(svg);
-$('ctl').addEventListener('input',()=>{fromForm();act='';render()});
-document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{act=b.dataset.p;st={...BASE,...PRE[act]};toForm();render()}));
-toForm();render();
+function tipAt(i){
+  if(!G)return;
+  const tip=$('tip'),bs=base.sal[i];
+  const order=sel>=0?[sel,...G.vis.filter(j=>j!==sel)]:G.vis;
+  let h=`<b>Cierre de ${MF[i]}</b><div><i style="border:2px dashed var(--base)"></i><span>Plan base</span><span>${k(bs)}</span></div>`;
+  order.forEach((j,n)=>{const v=R[j].sal[i];h+=`<div><i style="background:${colOf(V[j])}"></i><span>${esc(V[j].name)}</span><span style="${v<0?'color:var(--dn)':''}">${k(v)}</span></div>`;
+    if(n===0&&sel>=0){const d=v-bs;h+=`<div class="d"><i></i><span>frente al plan</span><span style="color:var(${d>=0?'--up':'--dn'})">${ks(d)}</span></div>`}});
+  tip.innerHTML=h;tip.hidden=false;
+  const cx=G.x(i),fw=svg.clientWidth,tw=tip.offsetWidth;
+  const ys=[bs,...order.map(j=>R[j].sal[i])].map(G.y);
+  let top=Math.min(...ys)-tip.offsetHeight-12;if(top<0)top=Math.max(...ys)+14;
+  tip.style.left=Math.max(0,Math.min(fw-tw,cx-tw/2))+'px';tip.style.top=top+'px';
+  const cl=svg.querySelector('#cur');cl.setAttribute('x1',cx);cl.setAttribute('x2',cx);cl.setAttribute('opacity','.5');
+}
+const hideTip=()=>{$('tip').hidden=true;const cl=svg.querySelector('#cur');if(cl)cl.setAttribute('opacity','0')};
+svg.addEventListener('pointermove',e=>{const h=e.target.closest('.hit');if(h)tipAt(+h.dataset.i);else hideTip()});
+svg.addEventListener('pointerleave',hideTip);
+new ResizeObserver(draw).observe(svg);
+render();
 }
 </script>
 </body>
